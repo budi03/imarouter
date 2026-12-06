@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImaRouter — Multi-Account Image Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="toast"></div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">IR</div>
+        <div class="brand-text">
+          <span class="brand-title">ImaRouter Studio</span>
+          <span class="brand-tag">multi-account parallel worker</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="endpoint-pill" title="OpenAI-compatible Image Endpoint">
+          <span class="endpoint-method">POST</span>
+          <span>/v1/images/generations</span>
+        </div>
+
+        <button id="headlessToggleBtn" type="button" class="btn-secondary btn-sm" onclick="toggleHeadlessMode()" title="Klik untuk beralih antara mode Headless dan Visual Chrome">
+          <span id="headlessDot" class="status-dot ready"></span>
+          <span id="headlessLabel">Browser: Visual Chrome</span>
+        </button>
+
+        <button type="button" class="btn-primary btn-sm" onclick="openAutoLoginModal()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          <span>Auto-Login Bulk</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Account Pool Manager -->
+    <aside class="panel">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span class="panel-title">Account Pool</span>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" onclick="loadAccounts()" title="Muat ulang daftar akun">
+          Refresh
+        </button>
+      </div>
+
+      <div class="pool-stats">
+        <div class="stat-cell">
+          <span class="stat-label">Total Akun</span>
+          <span class="stat-value" id="statTotal">0</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">Siap (Ready)</span>
+          <span class="stat-value ready" id="statReady">0</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-label">Cooldown</span>
+          <span class="stat-value cooldown" id="statCooldown">0</span>
+        </div>
+      </div>
+
+      <div id="accountsList" class="accounts-scroll">
+        <div class="empty-state" style="padding: 32px 16px;">Memuat akun...</div>
+      </div>
+
+      <div class="add-account-bar">
+        <div style="font-size: 11.5px; font-weight: 500; color: var(--text-secondary);">Tambah Sesi Manual</div>
+        <div class="add-account-inputs">
+          <input type="text" id="newAccountId" placeholder="ID (cth: akun_01)">
+          <input type="text" id="newAccountName" placeholder="Label (opsional)">
+        </div>
+        <button type="button" class="btn-secondary" style="width: 100%;" onclick="handleAddAccount()">
+          + Tambah Akun Manual
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Column: Multi-AI Prompt Studio & Output Gallery -->
+    <section style="display: flex; flex-direction: column; gap: 20px; min-width: 0;">
+      <!-- Prompt Composer Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span class="panel-title">Multi-AI Prompt Composer</span>
+          </div>
+
+          <!-- Prompt Mode Switch -->
+          <div class="segmented" role="tablist" aria-label="Mode Prompt">
+            <button type="button" class="seg-btn active" data-mode-btn="multi" onclick="setPromptMode('multi')">
+              Prompt Terpisah per AI
+            </button>
+            <button type="button" class="seg-btn" data-mode-btn="single" onclick="setPromptMode('single')">
+              Satu Prompt Sama
+            </button>
+          </div>
+        </div>
+
+        <!-- Parallel Count & Smart Tools Toolbar -->
+        <div class="studio-toolbar">
+          <div class="toolbar-group">
+            <span class="toolbar-label">Jumlah AI Paralel:</span>
+            <div class="segmented">
+              <button type="button" class="seg-btn" data-parallel-btn="1" onclick="setParallelCount(1)">1</button>
+              <button type="button" class="seg-btn" data-parallel-btn="2" onclick="setParallelCount(2)">2</button>
+              <button type="button" class="seg-btn active" data-parallel-btn="3" onclick="setParallelCount(3)">3</button>
+              <button type="button" class="seg-btn" data-parallel-btn="4" onclick="setParallelCount(4)">4</button>
+              <button type="button" class="seg-btn" data-parallel-btn="5" onclick="setParallelCount(5)">5</button>
+              <button type="button" class="seg-btn" data-parallel-btn="all" onclick="setParallelCount('all')">Semua Ready</button>
+            </div>
+            <input
+              type="number"
+              id="parallelCustomInput"
+              class="custom-count-input"
+              min="1"
+              max="50"
+              value="3"
+              title="Jumlah kustom AI paralel"
+              oninput="setParallelCount(this.value)"
+            >
+          </div>
+
+          <div class="toolbar-group" id="multiPromptTools">
+            <button type="button" class="btn-secondary btn-sm" onclick="copySlot1ToAll()" title="Salin teks prompt dari AI #1 ke seluruh slot AI lainnya">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span>Salin AI #1 ke Semua</span>
+            </button>
+
+            <button type="button" class="btn-emerald btn-sm" onclick="applyAutoStyleVariations()" title="Otomatis buat variasi kamera, angle & gaya visual berbeda berdasarkan subjek di AI #1">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+              <span>Auto-Variasi Gaya dari AI #1</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <!-- Global Reference Image Bar -->
+          <div class="reference-bar">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+              <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span>Gambar Referensi Global (Semua AI)</span>
+                <input type="file" id="globalRefInput" accept="image/*" style="display: none;" onchange="handleGlobalImageSelect(event)">
+              </label>
+
+              <div id="globalRefChip" class="ref-chip" style="display: none;">
+                <img id="globalRefThumb" src="" alt="Global Reference">
+                <span id="globalRefName" class="ref-chip-name"></span>
+                <button type="button" class="btn-danger btn-sm" style="padding: 3px 6px;" onclick="removeGlobalImage()">✕</button>
+              </div>
+            </div>
+
+            <span style="font-size: 11.5px; color: var(--text-muted);">
+               Anda juga bisa mengunggah gambar khusus di masing-masing kartu AI.
+            </span>
+          </div>
+
+          <!-- Dynamic Prompt Slots Container -->
+          <div id="promptEditorContainer"></div>
+
+          <!-- Quick Style & Angle Modifiers -->
+          <div class="modifiers-section">
+            <div class="modifiers-header">
+              <span>Tag Gaya & Kamera Cepat</span>
+              <span id="modifierTargetLabel" style="font-family: var(--font-mono); font-size: 11px;">Menambahkan ke: AI #1</span>
+            </div>
+            <div id="modifierChipsContainer" class="chips-wrap"></div>
+          </div>
+
+          <!-- Generate Submit Bar -->
+          <div class="generate-action-bar">
+            <div class="generate-hint">
+              Setiap slot AI dijalankan serentak pada akun berbeda dengan auto-failover jika kuota habis.
+            </div>
+            <button id="generateBtn" type="button" class="btn-primary btn-run" onclick="handleGenerate()">
+              Jalankan 3 AI (Prompt Masing-Masing)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Output & Archive Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="output-tabs">
+            <button type="button" class="tab-btn active" data-output-tab="results" onclick="switchOutputTab('results')">
+              Hasil Sesi Ini
+            </button>
+            <button type="button" class="tab-btn" data-output-tab="history" onclick="switchOutputTab('history')">
+              Riwayat Prompt
+            </button>
+            <button type="button" class="tab-btn" data-output-tab="archive" onclick="switchOutputTab('archive')">
+              Arsip Disk Server
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-body">
+          <div id="resultsView">
+            <div class="empty-state">
+              <div style="font-size: 13.5px; font-weight: 500; color: var(--text-secondary);">Siap Menghasilkan Variasi Berbeda</div>
+              <div style="font-size: 12px; max-width: 460px;">
+                Masukkan prompt berbeda pada masing-masing kotak AI di atas, atau tulis ide dasar di <strong>AI #1</strong> lalu klik <strong>Auto-Variasi Gaya</strong> agar hasil tiap AI tidak kembar.
+              </div>
+            </div>
+          </div>
+
+          <div id="historyView" style="display: none;"></div>
+          <div id="archiveView" style="display: none;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bulk Auto-Login Modal -->
+  <div id="autoLoginModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <div class="panel-header">
+        <span class="panel-title">Auto-Login Multi-Account (TOTP 2FA)</span>
+        <button type="button" class="btn-ghost btn-icon" onclick="closeAutoLoginModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12.5px; color: var(--text-secondary); margin-bottom: 10px;">
+          Masukkan kredensial dengan format <code style="font-family: var(--font-mono); color: var(--text-primary);">email|password|2fa_secret</code> (satu akun per baris). Sistem akan otomatis login, mengisi kode 2FA, dan memverifikasi sesi.
+        </p>
+        <textarea
+          id="autoLoginInput"
+          style="height: 140px; font-family: var(--font-mono); font-size: 12px;"
+          placeholder="user1@icloud.com|Password123|JBSWY3DPEHPK3PXP&#10;user2@icloud.com|SecretPass456|HXDMVJECJJWSRZ3U"
+        ></textarea>
+        <div id="autoLoginLog" class="terminal-log"></div>
+      </div>
+      <div class="modal-footer">
+        <span style="font-size: 11.5px; color: var(--text-muted);">Chrome visual akan terbuka otomatis untuk melewati verifikasi Turnstile.</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn-secondary" onclick="closeAutoLoginModal()">Tutup</button>
+          <button id="stopAutoLoginBtn" type="button" class="btn-danger" style="display: none; background: var(--rose-bg); color: #f87171; border-color: var(--rose-border);" onclick="terminateAutoLogin()">
+            Hentikan
+          </button>
+          <button id="startAutoLoginBtn" type="button" class="btn-primary" onclick="submitAutoLogin()">
+            Mulai Auto-Login
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="lightboxModal" class="modal-backdrop" onclick="if(event.target === this) closeLightbox()">
+    <div class="lightbox-content">
+      <div class="panel-header">
+        <span id="lightboxAccount" style="font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary);"></span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <a id="lightboxDownload" href="#" download="imarouter-image.png" class="btn-primary btn-sm">Unduh Resolusi Penuh</a>
+          <button type="button" class="btn-ghost btn-icon" onclick="closeLightbox()">✕</button>
+        </div>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lightboxImg" src="" alt="Preview">
+      </div>
+      <div class="modal-footer">
+        <div id="lightboxPrompt" style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
